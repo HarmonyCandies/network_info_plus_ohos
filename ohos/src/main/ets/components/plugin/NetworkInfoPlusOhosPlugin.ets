@@ -32,92 +32,99 @@ export default class NetworkInfoPlusOhosPlugin implements FlutterPlugin, MethodC
   }
 
   async onMethodCall(call: MethodCall, result: MethodResult): Promise<void> {
-
-    if (!wifiManager.isWifiActive()) {
-      result.success(null);
-      return;
-    }
-    let wifiInfo = await wifiManager.getLinkedInfo();
-    if (wifiInfo == undefined) {
-      result.success(null);
-      return;
-    }
-
-    if (call.method == "wifiName") {
-      result.success(wifiInfo.ssid)
-    }
-    else if (call.method == "wifiBSSID") {
-      result.success(wifiInfo.bssid)
-    }
-    else if (call.method == "wifiIPAddress") {
-      let ipInfo = await wifiManager.getIpInfo();
-      if (ipInfo != undefined && ipInfo.ipAddress == wifiInfo.ipAddress) {
-        result.success(this.wifiNumberToIp(ipInfo.ipAddress))
-      }
-      else {
+    try {
+      if (!wifiManager.isWifiActive()) {
         result.success(null);
+        return;
       }
-    }
-    else if (call.method == "wifiIPv6Address") {
-      let ipv6Info: wifiManager.Ipv6Info = await wifiManager.getIpv6Info();
-      if (ipv6Info != undefined) {
-
-        let json= JSON.stringify(ipv6Info);
-        let fixedIpv6Info = JSON.parse(json) as FixedIpv6Info;
-
-        let address = fixedIpv6Info.linkIpV6Address;
-        if (address == undefined || address == '') {
-          address = fixedIpv6Info.globalIpV6Address;
-        }
-        if (address == undefined || address == '') {
-          address = fixedIpv6Info.randGlobalIpV6Address;
-        }
-        result.success(address)
-      }
-      else {
+      let wifiInfo = await wifiManager.getLinkedInfo();
+      if (wifiInfo == undefined) {
         result.success(null);
+        return;
       }
-    }
-    else if (call.method == "wifiSubmask") {
-      let ipInfo = await wifiManager.getIpInfo();
-      if (ipInfo != undefined && ipInfo.ipAddress == wifiInfo.ipAddress) {
-        result.success(this.wifiNumberToIp(ipInfo.netmask));
+
+      if (call.method == "wifiName") {
+        result.success(wifiInfo.ssid)
       }
-      else {
-        let ipv6Info = await wifiManager.getIpv6Info();
-        if (ipv6Info != undefined) {
-          result.success(ipv6Info.netmask)
+      else if (call.method == "wifiBSSID") {
+        result.success(wifiInfo.bssid)
+      }
+      else if (call.method == "wifiIPAddress") {
+        let ipInfo = await wifiManager.getIpInfo();
+        if (ipInfo != undefined && ipInfo.ipAddress == wifiInfo.ipAddress) {
+          result.success(this.wifiNumberToIp(ipInfo.ipAddress))
         }
         else {
           result.success(null);
         }
       }
-    } else if (call.method == "wifiGatewayAddress") {
-      let ipInfo = await wifiManager.getIpInfo();
-      if (ipInfo != undefined && ipInfo.ipAddress == wifiInfo.ipAddress) {
-        result.success(this.wifiNumberToIp(ipInfo.gateway));
-      }
-      else {
-        let ipv6Info = await wifiManager.getIpv6Info();
+      else if (call.method == "wifiIPv6Address") {
+        let ipv6Info: wifiManager.Ipv6Info = await wifiManager.getIpv6Info();
         if (ipv6Info != undefined) {
-          result.success(ipv6Info.gateway)
+
+          let json= JSON.stringify(ipv6Info);
+          let fixedIpv6Info = JSON.parse(json) as FixedIpv6Info;
+
+          let address = fixedIpv6Info.linkIpV6Address;
+          if (address == undefined || address == '') {
+            address = fixedIpv6Info.globalIpV6Address;
+          }
+          if (address == undefined || address == '') {
+            address = fixedIpv6Info.randGlobalIpV6Address;
+          }
+          result.success(address)
         }
         else {
           result.success(null);
         }
       }
-    } else if (call.method == "wifiBroadcast") {
-      let ipInfo = await wifiManager.getIpInfo();
-      if (ipInfo != undefined && ipInfo.ipAddress == wifiInfo.ipAddress) {
-        result.success(this.calculateBroadcastAddress(this.wifiNumberToIp(ipInfo.ipAddress), this.wifiNumberToIp(ipInfo.netmask)))
+      else if (call.method == "wifiSubmask") {
+        let ipInfo = await wifiManager.getIpInfo();
+        if (ipInfo != undefined && ipInfo.ipAddress == wifiInfo.ipAddress) {
+          result.success(this.wifiNumberToIp(ipInfo.netmask));
+        }
+        else {
+          let ipv6Info = await wifiManager.getIpv6Info();
+          if (ipv6Info != undefined) {
+            result.success(ipv6Info.netmask)
+          }
+          else {
+            result.success(null);
+          }
+        }
+      } else if (call.method == "wifiGatewayAddress") {
+        let ipInfo = await wifiManager.getIpInfo();
+        if (ipInfo != undefined && ipInfo.ipAddress == wifiInfo.ipAddress) {
+          result.success(this.wifiNumberToIp(ipInfo.gateway));
+        }
+        else {
+          let ipv6Info = await wifiManager.getIpv6Info();
+          if (ipv6Info != undefined) {
+            result.success(ipv6Info.gateway)
+          }
+          else {
+            result.success(null);
+          }
+        }
+      } else if (call.method == "wifiBroadcast") {
+        let ipInfo = await wifiManager.getIpInfo();
+        if (ipInfo != undefined && ipInfo.ipAddress == wifiInfo.ipAddress) {
+          result.success(this.calculateBroadcastAddress(this.wifiNumberToIp(ipInfo.ipAddress), this.wifiNumberToIp(ipInfo.netmask)))
+        }
+        else {
+          result.success(null);
+        }
+
       }
       else {
-        result.success(null);
+        result.notImplemented()
       }
-
-    }
-    else {
-      result.notImplemented()
+    } catch (e) {
+      // Official @ohos.wifiManager APIs throw BusinessError (201/801/2501000-class)
+      // when permission is missing, Wi-Fi is off, or the STA is not linked.
+      // Completing with success(null) matches network_info_plus Android/iOS
+      // (Dart Future<String?>) so the MethodChannel never hangs.
+      result.success(null);
     }
   }
 
